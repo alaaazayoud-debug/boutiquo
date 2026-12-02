@@ -6,6 +6,7 @@ import {
   fromMajorUnits,
   money,
   multiplyMoney,
+  parseMajorUnitsMillis,
   roundMoney,
   scaleMoney,
   subtractMoney,
@@ -26,6 +27,11 @@ describe('money', () => {
     expect(fromMajorUnits('١٬٢٥٠٫٥')).toEqual({ amount: 125050, currency: 'SYP' })
     expect(fromMajorUnits(1.005)).toEqual({ amount: 101, currency: 'SYP' })
     expect(toMajorUnits(money(1250050))).toBe(12500.5)
+    expect(parseMajorUnitsMillis('0.125', 'USD')).toEqual({ millis: 125, currency: 'USD' })
+    expect(parseMajorUnitsMillis('12500.505', 'SYP')).toEqual({
+      millis: 12500505,
+      currency: 'SYP',
+    })
   })
 
   it('adds, subtracts, sums, and multiplies safely', () => {

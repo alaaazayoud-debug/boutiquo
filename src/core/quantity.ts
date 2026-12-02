@@ -95,3 +95,30 @@ export function calculateLineTotal(
     : multiplyMoney(unitPrice, quantityBase)
 }
 
+/**
+ * Calculates line total using millis precision (1/1000 major unit = 1/10 minor unit).
+ * Avoids rounding errors on large quantities when the unit cost has 3 decimal places.
+ */
+export function calculateLineTotalMillis(
+  unitCostMillis: number,
+  currency: import('./money.ts').Currency,
+  saleMode: SaleMode,
+  quantityBase: number,
+): Money {
+  assertSafeInt(unitCostMillis, 'unitCostMillis')
+  assertSafeInt(quantityBase, 'quantityBase')
+  if (quantityBase < 0) {
+    throw new RangeError(`quantityBase cannot be negative, received: ${quantityBase}`)
+  }
+  if (quantityBase === 0) {
+    return money(0, currency)
+  }
+
+  if (saleMode === 'weight') {
+    const piasters = scaleDivRound(quantityBase, unitCostMillis, 10000)
+    return money(piasters, currency)
+  }
+  const piasters = scaleDivRound(quantityBase, unitCostMillis, 10)
+  return money(piasters, currency)
+}
+

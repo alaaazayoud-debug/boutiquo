@@ -85,8 +85,9 @@ export function FinancePage({ settings }: FinancePageProps) {
   const expenses = useLiveQuery(() => listExpenses(), [], [])
   const backupStatus = useLiveQuery(() => getBackupStatus(referenceNow), [referenceNow])
 
-  // Debts tab state
+  // Debts / Customers tab state
   const [customerQuery, setCustomerQuery] = useState('')
+  const [customerFilter, setCustomerFilter] = useState<'all' | 'debt'>('all')
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerWithBalance | null>(null)
   const [showAddCustomer, setShowAddCustomer] = useState(false)
   const [newCustomerName, setNewCustomerName] = useState('')
@@ -120,6 +121,20 @@ export function FinancePage({ settings }: FinancePageProps) {
     [customers],
   )
 
+  const totalCustomerPurchases = useMemo(
+    () =>
+      sumMoney(
+        customers.map((c) => money(c.totalPurchasesPiasters)),
+        'SYP',
+      ),
+    [customers],
+  )
+
+  const debtorCount = useMemo(
+    () => customers.filter((c) => c.balancePiasters > 0).length,
+    [customers],
+  )
+
   const totalSupplierDebtUsd = useMemo(
     () =>
       sumMoney(
@@ -142,9 +157,15 @@ export function FinancePage({ settings }: FinancePageProps) {
 
   const sortedFilteredCustomers = useMemo(() => {
     return customers
-      .filter((c) => matchesSearchTokens(customerQuery, c.name, c.phone, c.note))
-      .sort((a, b) => b.balancePiasters - a.balancePiasters)
-  }, [customers, customerQuery])
+      .filter((c) => {
+        if (customerFilter === 'debt' && c.balancePiasters <= 0) return false
+        return matchesSearchTokens(customerQuery, c.name, c.phone, c.note)
+      })
+      .sort((a, b) => {
+        if (b.balancePiasters !== a.balancePiasters) return b.balancePiasters - a.balancePiasters
+        return b.totalPurchasesPiasters - a.totalPurchasesPiasters
+      })
+  }, [customers, customerQuery, customerFilter])
 
   const activeExpenses = useMemo(() => expenses.filter((e) => !e.voidedAt), [expenses])
 
@@ -295,7 +316,7 @@ export function FinancePage({ settings }: FinancePageProps) {
           }`}
         >
           <Users className="h-3.5 w-3.5" />
-          الديون
+          الزبائن
         </button>
         <button
           type="button"
@@ -500,22 +521,55 @@ export function FinancePage({ settings }: FinancePageProps) {
 
       {subTab === 'debts' && (
         <div className="space-y-4">
-          <section className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-            <div>
-              <div className="text-xs font-semibold text-amber-900">إجمالي الديون على الزبائن</div>
-              <div className="mt-0.5 text-xl font-extrabold text-amber-950">
+          <section className="grid grid-cols-3 gap-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+              <div className="text-[11px] font-semibold text-slate-500">عدد الزبائن</div>
+              <div className="mt-0.5 text-lg font-extrabold text-slate-900">{customers.length}</div>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+              <div className="text-[11px] font-semibold text-slate-500">إجمالي المسحوبات</div>
+              <div className="mt-0.5 truncate text-xs font-extrabold text-pink-700 sm:text-sm">
+                {formatMoney(totalCustomerPurchases)}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 shadow-xs">
+              <div className="text-[11px] font-semibold text-amber-900">الديون المستحقة</div>
+              <div className="mt-0.5 truncate text-xs font-extrabold text-amber-950 sm:text-sm">
                 {formatMoney(totalCustomerDebt)}
               </div>
+            </div>
+          </section>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="grid grid-cols-2 rounded-2xl bg-slate-200/70 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setCustomerFilter('all')}
+                className={`rounded-xl px-3 py-1.5 transition ${
+                  customerFilter === 'all' ? 'bg-white text-pink-800 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                كل الزبائن ({customers.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCustomerFilter('debt')}
+                className={`rounded-xl px-3 py-1.5 transition ${
+                  customerFilter === 'debt' ? 'bg-white text-amber-800 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                عليهم دين ({debtorCount})
+              </button>
             </div>
             <button
               type="button"
               onClick={() => setShowAddCustomer((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-pink-700 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-pink-800"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-pink-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-pink-800"
             >
               <Plus className="h-4 w-4" />
               زبون جديد
             </button>
-          </section>
+          </div>
 
           {showAddCustomer && (
             <form
@@ -584,39 +638,64 @@ export function FinancePage({ settings }: FinancePageProps) {
 
           {sortedFilteredCustomers.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-              لا يوجد زبائن مسجلون بعد.
+              {customerFilter === 'debt'
+                ? 'لا يوجد زبائن عليهم دين حالياً.'
+                : 'لا يوجد زبائن مسجلون بعد.'}
             </div>
           ) : (
-            <div className="space-y-2">
-              {sortedFilteredCustomers.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setSelectedCustomer(c)}
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-right shadow-xs hover:border-pink-300"
-                >
-                  <div>
-                    <div className="text-sm font-extrabold text-slate-900">{c.name}</div>
-                    {c.phone && (
-                      <div className="mt-0.5 text-xs text-slate-500" dir="ltr">
-                        {c.phone}
-                      </div>
-                    )}
-                  </div>
-                  <div className="text-left">
-                    <div
-                      className={`text-sm font-extrabold ${
-                        c.balancePiasters > 0 ? 'text-amber-700' : 'text-pink-700'
-                      }`}
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <table className="w-full text-right text-xs">
+                <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold text-slate-500">
+                  <tr>
+                    <th className="px-3.5 py-2.5">الزبون</th>
+                    <th className="px-2.5 py-2.5 text-center">الفواتير</th>
+                    <th className="px-2.5 py-2.5 text-left">إجمالي السحب</th>
+                    <th className="px-3.5 py-2.5 text-left">الدين المتبقي</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {sortedFilteredCustomers.map((c) => (
+                    <tr
+                      key={c.id}
+                      onClick={() => setSelectedCustomer(c)}
+                      className="cursor-pointer transition hover:bg-pink-50/40"
                     >
-                      {formatMoney(money(c.balancePiasters))}
-                    </div>
-                    <div className="text-[10px] text-slate-400">
-                      {c.balancePiasters > 0 ? 'دين مستحق' : 'خالص'}
-                    </div>
-                  </div>
-                </button>
-              ))}
+                      <td className="px-3.5 py-3">
+                        <div className="text-sm font-extrabold text-slate-900">{c.name}</div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                          {c.phone && <span dir="ltr">{c.phone}</span>}
+                          {c.lastInvoiceAt && (
+                            <span>
+                              آخر سحب:{' '}
+                              {new Date(c.lastInvoiceAt).toLocaleDateString('ar-SY', {
+                                dateStyle: 'short',
+                              })}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-2.5 py-3 text-center font-bold text-slate-700">
+                        {c.invoiceCount}
+                      </td>
+                      <td className="px-2.5 py-3 text-left font-bold text-pink-700">
+                        {formatMoney(money(c.totalPurchasesPiasters))}
+                      </td>
+                      <td className="px-3.5 py-3 text-left">
+                        <div
+                          className={`font-extrabold ${
+                            c.balancePiasters > 0 ? 'text-amber-700' : 'text-pink-700'
+                          }`}
+                        >
+                          {formatMoney(money(c.balancePiasters))}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {c.balancePiasters > 0 ? 'دين مستحق' : 'خالص'}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>

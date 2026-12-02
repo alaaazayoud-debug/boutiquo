@@ -324,51 +324,85 @@ export function PurchasesPage({ settings }: PurchasesPageProps) {
           لا يوجد موردون مسجلون بعد.
         </div>
       ) : (
-        <div className="space-y-2">
-          {filteredSuppliers.map((s) => {
-            const hasUsd = s.balanceUsdCents > 0
-            const hasSyp = s.balanceSypPiasters > 0
-            const hasAny = hasUsd || hasSyp
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSelectedSupplier(s)}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-right shadow-xs hover:border-pink-300"
-              >
-                <div>
-                  <div className="text-sm font-extrabold text-slate-900">{s.name}</div>
-                  {s.phone && (
-                    <div className="mt-0.5 text-xs text-slate-500" dir="ltr">
-                      {s.phone}
-                    </div>
-                  )}
-                </div>
-                <div className="text-left">
-                  {hasAny ? (
-                    <>
-                      {hasUsd && (
-                        <div className="text-sm font-extrabold text-rose-700">
-                          {formatMoney(money(s.balanceUsdCents, 'USD'))}
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <table className="w-full text-right text-xs">
+            <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold text-slate-500">
+              <tr>
+                <th className="px-3.5 py-2.5">المورد</th>
+                <th className="px-2.5 py-2.5 text-center">الفواتير</th>
+                <th className="px-2.5 py-2.5 text-left">إجمالي المشتريات</th>
+                <th className="px-3.5 py-2.5 text-left">المستحق له</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredSuppliers.map((s) => {
+                const hasUsd = s.balanceUsdCents > 0
+                const hasSyp = s.balanceSypPiasters > 0
+                const hasAny = hasUsd || hasSyp
+                return (
+                  <tr
+                    key={s.id}
+                    onClick={() => setSelectedSupplier(s)}
+                    className="cursor-pointer transition hover:bg-pink-50/40"
+                  >
+                    <td className="px-3.5 py-3">
+                      <div className="text-sm font-extrabold text-slate-900">{s.name}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                        {s.phone && <span dir="ltr">{s.phone}</span>}
+                        {s.lastPurchaseAt && (
+                          <span>
+                            آخر شراء:{' '}
+                            {new Date(s.lastPurchaseAt).toLocaleDateString('ar-SY', {
+                              dateStyle: 'short',
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-2.5 py-3 text-center font-bold text-slate-700">
+                      {s.invoiceCount}
+                    </td>
+                    <td className="px-2.5 py-3 text-left">
+                      {s.totalPurchasesUsdCents > 0 && (
+                        <div className="font-bold text-pink-700">
+                          {formatMoney(money(s.totalPurchasesUsdCents, 'USD'))}
                         </div>
                       )}
-                      {hasSyp && (
-                        <div className="text-xs font-extrabold text-rose-700">
-                          {formatMoney(money(s.balanceSypPiasters, 'SYP'))}
+                      {s.totalPurchasesSypPiasters > 0 && (
+                        <div className="text-[11px] font-bold text-pink-700">
+                          {formatMoney(money(s.totalPurchasesSypPiasters, 'SYP'))}
                         </div>
                       )}
-                      <div className="text-[10px] text-slate-400">مستحق له</div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="text-sm font-extrabold text-pink-700">0</div>
-                      <div className="text-[10px] text-slate-400">الحساب مصفر</div>
-                    </>
-                  )}
-                </div>
-              </button>
-            )
-          })}
+                      {s.totalPurchasesUsdCents === 0 && s.totalPurchasesSypPiasters === 0 && (
+                        <div className="font-bold text-slate-400">0</div>
+                      )}
+                    </td>
+                    <td className="px-3.5 py-3 text-left">
+                      {hasAny ? (
+                        <>
+                          {hasUsd && (
+                            <div className="font-extrabold text-rose-700">
+                              {formatMoney(money(s.balanceUsdCents, 'USD'))}
+                            </div>
+                          )}
+                          {hasSyp && (
+                            <div className="text-[11px] font-extrabold text-rose-700">
+                              {formatMoney(money(s.balanceSypPiasters, 'SYP'))}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="font-extrabold text-pink-700">0</div>
+                          <div className="text-[10px] text-slate-400">مصفر</div>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 

@@ -1,6 +1,7 @@
 import {
   assertSafeInt,
   calculateLineTotal,
+  calculateLineTotalMillis,
   calculateWeightedAverageCost,
   convertCurrency,
   createId,
@@ -8,6 +9,7 @@ import {
   money,
   moneyToProductAmount,
   normalizeSearchText,
+  scaleDivRound,
   sumMoney,
   type Currency,
   type PaymentType,
@@ -31,6 +33,8 @@ export interface PurchaseLineInput {
   quantityBase: number
   /** Unit purchase cost in minor units of the purchase invoice currency. */
   unitCostMinor: number
+  /** Optional 3-decimal unit purchase cost in 1/1000 of major unit. */
+  unitCostMillis?: number
   /** Optional updated sale price in the product's own currency minor units. */
   updatedSalePriceInProductCurrencyMinor?: number
 }
@@ -78,11 +82,26 @@ export async function createPurchaseInvoice(
       }
     }
 
-    const lineTotal = calculateLineTotal(
-      money(line.unitCostMinor, input.currency),
-      line.saleMode,
-      line.quantityBase,
-    ).amount
+    if (line.unitCostMillis !== undefined) {
+      assertSafeInt(line.unitCostMillis, 'unitCostMillis')
+      if (line.unitCostMillis < 0) {
+        throw new RangeError(`سعر الشراء لـ "${line.productName}" لا يمكن أن يكون سالباً`)
+      }
+    }
+
+    const lineTotal =
+      line.unitCostMillis !== undefined
+        ? calculateLineTotalMillis(
+            line.unitCostMillis,
+            input.currency,
+            line.saleMode,
+            line.quantityBase,
+          ).amount
+        : calculateLineTotal(
+            money(line.unitCostMinor, input.currency),
+            line.saleMode,
+            line.quantityBase,
+          ).amount
 
     return {
       lineId: createId(),
@@ -91,6 +110,7 @@ export async function createPurchaseInvoice(
       saleMode: line.saleMode,
       quantityBase: line.quantityBase,
       unitCostPiasters: line.unitCostMinor,
+      unitCostMillis: line.unitCostMillis,
       lineTotalPiasters: lineTotal,
       updatedSalePricePiasters: line.updatedSalePriceInProductCurrencyMinor,
     }
@@ -228,11 +248,22 @@ export async function createPurchaseInvoice(
         const currentStockBase = stockCache.get(product.id)!
         const currentCostInProductCurrency = costInProductCurrencyCache.get(product.id)!
 
-        const incomingCostInProductCurrency = moneyToProductAmount(
-          money(line.unitCostPiasters, input.currency),
-          product,
-          input.settings.sypPiastersPerUsd,
-        )
+        const incomingCostInProductCurrency =
+          line.unitCostMillis !== undefined &&
+          input.currency === 'USD' &&
+          product.currency === 'SYP'
+            ? scaleDivRound(
+                line.unitCostMillis,
+                product.pegRate && product.pegRate > 0
+                  ? product.pegRate
+                  : input.settings.sypPiastersPerUsd,
+                1000,
+              )
+            : moneyToProductAmount(
+                money(line.unitCostPiasters, input.currency),
+                product,
+                input.settings.sypPiastersPerUsd,
+              )
 
         const nextWeightedCostInProductCurrency = calculateWeightedAverageCost({
           saleMode: product.saleMode,

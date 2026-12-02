@@ -128,18 +128,14 @@ export function CartPanel({
       await onCheckout({
         paymentType,
         discountPiasters: totals.discountPiasters,
-        customerId:
-          paymentType === 'credit' && !showNewCustomerForm
-            ? selectedCustomerId || undefined
-            : undefined,
-        newCustomerName:
-          paymentType === 'credit' && showNewCustomerForm ? newCustomerName : undefined,
-        newCustomerPhone:
-          paymentType === 'credit' && showNewCustomerForm ? newCustomerPhone : undefined,
+        customerId: !showNewCustomerForm ? selectedCustomerId || undefined : undefined,
+        newCustomerName: showNewCustomerForm ? newCustomerName : undefined,
+        newCustomerPhone: showNewCustomerForm ? newCustomerPhone : undefined,
         paidPiasters,
         note,
       })
       setPaymentType('cash')
+      setSelectedCustomerId('')
       setCreatingCustomer(false)
       setPartialPaidInput('')
       setNote('')
@@ -304,58 +300,80 @@ export function CartPanel({
               </div>
             </div>
 
-            {paymentType === 'credit' && (
-              <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-amber-950">حساب الزبون</span>
-                  {customers.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setCreatingCustomer((prev) => !prev)}
-                      className="inline-flex items-center gap-1 font-bold text-pink-800 hover:underline"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />
-                      {creatingCustomer ? 'اختيار زبون مسجّل' : 'زبون جديد'}
-                    </button>
-                  )}
-                </div>
-
-                {showNewCustomerForm ? (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <input
-                      required
-                      value={newCustomerName}
-                      onChange={(e) => setNewCustomerName(e.target.value)}
-                      placeholder="اسم الزبون *"
-                      className="rounded-xl border border-amber-300 bg-white px-2.5 py-2 text-xs outline-none focus:border-pink-600"
-                    />
-                    <input
-                      value={newCustomerPhone}
-                      onChange={(e) => setNewCustomerPhone(e.target.value)}
-                      placeholder="رقم الهاتف (اختياري)"
-                      dir="ltr"
-                      className="rounded-xl border border-amber-300 bg-white px-2.5 py-2 text-xs outline-none focus:border-pink-600"
-                    />
-                  </div>
-                ) : (
-                  <select
-                    required
-                    value={selectedCustomerId}
-                    onChange={(e) => setSelectedCustomerId(e.target.value)}
-                    className="w-full rounded-xl border border-amber-300 bg-white px-2.5 py-2 text-xs font-semibold outline-none focus:border-pink-600"
+            <div
+              className={`space-y-2 rounded-2xl border p-3 text-xs ${
+                paymentType === 'credit'
+                  ? 'border-amber-200 bg-amber-50/70'
+                  : 'border-slate-200 bg-white'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span
+                  className={`font-bold ${
+                    paymentType === 'credit' ? 'text-amber-950' : 'text-slate-700'
+                  }`}
+                >
+                  {paymentType === 'credit' ? 'حساب الزبون (إلزامي)' : 'الزبون (اختياري)'}
+                </span>
+                {customers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCreatingCustomer((prev) => !prev)}
+                    className="inline-flex items-center gap-1 font-bold text-pink-800 hover:underline"
                   >
-                    <option value="">— اختر الزبون —</option>
-                    {customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                        {c.balancePiasters > 0
-                          ? ` (عليه ${formatMoney(money(c.balancePiasters))})`
-                          : ''}
-                      </option>
-                    ))}
-                  </select>
+                    <UserPlus className="h-3.5 w-3.5" />
+                    {creatingCustomer ? 'اختيار زبون مسجّل' : 'زبون جديد'}
+                  </button>
                 )}
+              </div>
 
+              {showNewCustomerForm ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input
+                    required={paymentType === 'credit'}
+                    value={newCustomerName}
+                    onChange={(e) => setNewCustomerName(e.target.value)}
+                    placeholder={
+                      paymentType === 'credit' ? 'اسم الزبون *' : 'اسم الزبون (اختياري)'
+                    }
+                    className={`rounded-xl border bg-white px-2.5 py-2 text-xs outline-none focus:border-pink-600 ${
+                      paymentType === 'credit' ? 'border-amber-300' : 'border-slate-300'
+                    }`}
+                  />
+                  <input
+                    value={newCustomerPhone}
+                    onChange={(e) => setNewCustomerPhone(e.target.value)}
+                    placeholder="رقم الهاتف (اختياري)"
+                    dir="ltr"
+                    className={`rounded-xl border bg-white px-2.5 py-2 text-xs outline-none focus:border-pink-600 ${
+                      paymentType === 'credit' ? 'border-amber-300' : 'border-slate-300'
+                    }`}
+                  />
+                </div>
+              ) : (
+                <select
+                  required={paymentType === 'credit'}
+                  value={selectedCustomerId}
+                  onChange={(e) => setSelectedCustomerId(e.target.value)}
+                  className={`w-full rounded-xl border bg-white px-2.5 py-2 text-xs font-semibold outline-none focus:border-pink-600 ${
+                    paymentType === 'credit' ? 'border-amber-300' : 'border-slate-300'
+                  }`}
+                >
+                  <option value="">
+                    {paymentType === 'credit' ? '— اختر الزبون —' : '— زبون عابر (بدون اسم) —'}
+                  </option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {c.balancePiasters > 0
+                        ? ` (عليه ${formatMoney(money(c.balancePiasters))})`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {paymentType === 'credit' && (
                 <label className="block">
                   <span className="mb-1 block text-[11px] font-semibold text-amber-900">
                     مدفوع الآن من الفاتورة (ل.س — اتركه فارغاً للدين الكامل)
@@ -368,8 +386,8 @@ export function CartPanel({
                     className="w-full rounded-xl border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-bold outline-none focus:border-pink-600"
                   />
                 </label>
-              </div>
-            )}
+              )}
+            </div>
 
             <input
               value={note}

@@ -7,7 +7,7 @@ import {
   type Currency,
 } from '../core/index.ts'
 import { db } from './database.ts'
-import type { SupplierLedgerRecord, SupplierWithBalance } from './schema.ts'
+import type { PurchaseRecord, SupplierLedgerRecord, SupplierWithBalance } from './schema.ts'
 
 export interface CreateSupplierInput {
   name: string
@@ -44,9 +44,10 @@ export async function createSupplier(input: CreateSupplierInput): Promise<string
 }
 
 export async function listSuppliersWithBalances(): Promise<SupplierWithBalance[]> {
-  const [suppliers, entries] = await Promise.all([
+  const [suppliers, entries, purchases] = await Promise.all([
     db.suppliers.orderBy('name').toArray(),
     db.supplierLedger.toArray(),
+    db.purchases.toArray(),
   ])
 
   const sypMap = new Map<string, number>()
@@ -61,13 +62,42 @@ export async function listSuppliersWithBalances(): Promise<SupplierWithBalance[]
     }
   }
 
+  const totalUsdMap = new Map<string, number>()
+  const totalSypMap = new Map<string, number>()
+  const countMap = new Map<string, number>()
+  const lastAtMap = new Map<string, number>()
+
+  for (const p of purchases) {
+    if (!p.supplierId) continue
+    const cur = p.currency ?? 'SYP'
+    if (cur === 'USD') {
+      totalUsdMap.set(p.supplierId, (totalUsdMap.get(p.supplierId) ?? 0) + p.totalPiasters)
+    } else {
+      totalSypMap.set(p.supplierId, (totalSypMap.get(p.supplierId) ?? 0) + p.totalPiasters)
+    }
+    countMap.set(p.supplierId, (countMap.get(p.supplierId) ?? 0) + 1)
+    const prevLast = lastAtMap.get(p.supplierId) ?? 0
+    if (p.createdAt > prevLast) {
+      lastAtMap.set(p.supplierId, p.createdAt)
+    }
+  }
+
   return suppliers
     .filter((s) => s.isActive)
     .map((s) => ({
       ...s,
       balanceSypPiasters: sypMap.get(s.id) ?? 0,
       balanceUsdCents: usdMap.get(s.id) ?? 0,
+      totalPurchasesUsdCents: totalUsdMap.get(s.id) ?? 0,
+      totalPurchasesSypPiasters: totalSypMap.get(s.id) ?? 0,
+      invoiceCount: countMap.get(s.id) ?? 0,
+      lastPurchaseAt: lastAtMap.get(s.id),
     }))
+}
+
+export async function listSupplierPurchases(supplierId: string): Promise<PurchaseRecord[]> {
+  const rows = await db.purchases.where('supplierId').equals(supplierId).toArray()
+  return rows.sort((a, b) => b.createdAt - a.createdAt)
 }
 
 export interface RecordSupplierPaymentInput {

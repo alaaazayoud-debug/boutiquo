@@ -43,6 +43,22 @@ export function fromMajorUnits(
   return { amount: minorUnits, currency }
 }
 
+/**
+ * Parses a major-unit value with **3** decimal places (millis), returning the value
+ * in 1/1000 of the major unit. Useful for high-precision purchase cost entry.
+ */
+export function parseMajorUnitsMillis(
+  input: string | number,
+  currency: Currency = 'SYP',
+  options: { allowNegative?: boolean } = {},
+): { millis: number; currency: Currency } {
+  const millis = parseScaledInt(input, 3, {
+    allowNegative: options.allowNegative ?? true,
+    label: `${currency} amount (millis)`,
+  })
+  return { millis, currency }
+}
+
 export function toMajorUnits(value: Money): number {
   assertSafeInt(value.amount, 'money.amount')
   return value.amount / MINOR_UNITS_PER_MAJOR

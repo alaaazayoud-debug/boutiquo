@@ -3,6 +3,7 @@ import { Banknote, User, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { formatMoney, fromMajorUnits, money, toMajorUnits } from '../../core/index.ts'
 import {
+  listCustomerInvoices,
   listCustomerLedger,
   recordCustomerPayment,
   type CustomerWithBalance,
@@ -23,7 +24,9 @@ const ENTRY_LABELS = {
 export function CustomerModal({ customer, onClose }: CustomerModalProps) {
   const { requireWrite } = useLicense()
   const entries = useLiveQuery(() => listCustomerLedger(customer.id), [customer.id], [])
+  const invoices = useLiveQuery(() => listCustomerInvoices(customer.id), [customer.id], [])
 
+  const [activeTab, setActiveTab] = useState<'ledger' | 'invoices'>('ledger')
   const [payAmount, setPayAmount] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -73,14 +76,28 @@ export function CustomerModal({ customer, onClose }: CustomerModalProps) {
           </button>
         </div>
 
-        <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center">
-          <div className="text-xs font-semibold text-slate-500">الدين المستحق على الزبون</div>
-          <div
-            className={`mt-1 text-xl font-extrabold ${
-              liveBalance > 0 ? 'text-amber-700' : 'text-pink-700'
-            }`}
-          >
-            {formatMoney(money(liveBalance))}
+        <div className="mb-4 grid grid-cols-3 gap-2">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-center">
+            <div className="text-[11px] font-semibold text-slate-500">إجمالي السحب</div>
+            <div className="mt-0.5 truncate text-xs font-extrabold text-pink-700 sm:text-sm">
+              {formatMoney(money(customer.totalPurchasesPiasters))}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-center">
+            <div className="text-[11px] font-semibold text-slate-500">الفواتير</div>
+            <div className="mt-0.5 text-sm font-extrabold text-slate-900">
+              {customer.invoiceCount}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-center">
+            <div className="text-[11px] font-semibold text-slate-500">الدين المستحق</div>
+            <div
+              className={`mt-0.5 truncate text-xs font-extrabold sm:text-sm ${
+                liveBalance > 0 ? 'text-amber-700' : 'text-pink-700'
+              }`}
+            >
+              {formatMoney(money(liveBalance))}
+            </div>
           </div>
         </div>
 
@@ -136,31 +153,106 @@ export function CustomerModal({ customer, onClose }: CustomerModalProps) {
           </button>
         </form>
 
-        <h3 className="mb-2 text-xs font-bold text-slate-600">كشف الحساب</h3>
-        {entries.length === 0 ? (
-          <p className="py-4 text-center text-xs text-slate-400">لا توجد حركات مالية بعد.</p>
+        <div className="mb-3 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setActiveTab('ledger')}
+            className={`rounded-xl py-1.5 transition ${
+              activeTab === 'ledger' ? 'bg-white text-pink-800 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            كشف الحساب ({entries.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('invoices')}
+            className={`rounded-xl py-1.5 transition ${
+              activeTab === 'invoices' ? 'bg-white text-pink-800 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            فواتير الزبون ({invoices.length})
+          </button>
+        </div>
+
+        {activeTab === 'ledger' ? (
+          entries.length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-400">لا توجد حركات مالية بعد.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 text-xs">
+              {entries.map((entry) => (
+                <li key={entry.id} className="flex items-center justify-between gap-2 py-2.5">
+                  <div>
+                    <div className="font-bold text-slate-800">{ENTRY_LABELS[entry.type]}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {new Date(entry.createdAt).toLocaleString('ar-SY', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })}
+                      {entry.note ? ` · ${entry.note}` : ''}
+                    </div>
+                  </div>
+                  <span
+                    className={`font-extrabold ${
+                      entry.amountDeltaPiasters > 0 ? 'text-amber-700' : 'text-pink-700'
+                    }`}
+                  >
+                    {entry.amountDeltaPiasters > 0 ? '+' : ''}
+                    {formatMoney(money(entry.amountDeltaPiasters))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : invoices.length === 0 ? (
+          <p className="py-4 text-center text-xs text-slate-400">لا توجد فواتير مسجلة لهذا الزبون.</p>
         ) : (
           <ul className="divide-y divide-slate-100 text-xs">
-            {entries.map((entry) => (
-              <li key={entry.id} className="flex items-center justify-between gap-2 py-2.5">
+            {invoices.map((inv) => (
+              <li key={inv.id} className="flex items-center justify-between gap-2 py-2.5">
                 <div>
-                  <div className="font-bold text-slate-800">{ENTRY_LABELS[entry.type]}</div>
-                  <div className="text-[11px] text-slate-500">
-                    {new Date(entry.createdAt).toLocaleString('ar-SY', {
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono font-bold text-slate-900" dir="ltr">
+                      {inv.invoiceNumber}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        inv.type === 'return'
+                          ? 'bg-rose-50 text-rose-800'
+                          : inv.paymentType === 'credit'
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-pink-50 text-pink-800'
+                      }`}
+                    >
+                      {inv.type === 'return'
+                        ? 'مرتجع'
+                        : inv.paymentType === 'credit'
+                          ? 'آجل'
+                          : 'نقدي'}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-500">
+                    {new Date(inv.createdAt).toLocaleString('ar-SY', {
                       dateStyle: 'short',
                       timeStyle: 'short',
-                    })}
-                    {entry.note ? ` · ${entry.note}` : ''}
+                    })}{' '}
+                    · {inv.lines.length} أصناف
                   </div>
                 </div>
-                <span
-                  className={`font-extrabold ${
-                    entry.amountDeltaPiasters > 0 ? 'text-amber-700' : 'text-pink-700'
-                  }`}
-                >
-                  {entry.amountDeltaPiasters > 0 ? '+' : ''}
-                  {formatMoney(money(entry.amountDeltaPiasters))}
-                </span>
+                <div className="text-left">
+                  <div
+                    className={`font-extrabold ${
+                      inv.type === 'return' ? 'text-rose-700' : 'text-pink-700'
+                    }`}
+                  >
+                    {inv.type === 'return' ? '-' : ''}
+                    {formatMoney(money(inv.totalPiasters))}
+                  </div>
+                  {inv.debtPiasters > 0 && inv.type === 'sale' && (
+                    <div className="text-[10px] font-bold text-amber-700">
+                      متبقي {formatMoney(money(inv.debtPiasters))}
+                    </div>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

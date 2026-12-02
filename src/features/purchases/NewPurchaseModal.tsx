@@ -1,7 +1,7 @@
 import { CheckCircle2, Plus, Search, Trash2, Truck, UserPlus, X } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import {
-  calculateLineTotal,
+  calculateLineTotalMillis,
   calculateWeightedAverageCost,
   convertCurrency,
   createId,
@@ -13,9 +13,11 @@ import {
   matchesSearchTokens,
   money,
   moneyToProductAmount,
+  parseMajorUnitsMillis,
   parseScaledInt,
   productAmountToSyp,
   productAmountToUsd,
+  scaleDivRound,
   toMajorUnits,
   type Currency,
   type Money,
@@ -231,6 +233,7 @@ export function NewPurchaseModal({
   function computeLineStats(line: DraftPurchaseLine): {
     qtyBase: number
     costMinor: number
+    costMillis: number
     lineTotalMinor: number
     nextAvgCostInProductCurrency: number
   } | null {
@@ -242,18 +245,31 @@ export function NewPurchaseModal({
           : parseScaledInt(line.qtyText, 0, { allowNegative: false, label: 'الكمية' })
       if (qtyBase <= 0) return null
 
-      const costMinor = fromMajorUnits(line.costText, currency, { allowNegative: false }).amount
-      const lineTotalMinor = calculateLineTotal(
-        money(costMinor, currency),
+      const costMillis = parseMajorUnitsMillis(line.costText, currency, {
+        allowNegative: false,
+      }).millis
+      const costMinor = scaleDivRound(costMillis, 1, 10)
+      const lineTotalMinor = calculateLineTotalMillis(
+        costMillis,
+        currency,
         line.product.saleMode,
         qtyBase,
       ).amount
 
-      const incomingCostInProductCurrency = moneyToProductAmount(
-        money(costMinor, currency),
-        line.product,
-        settings.sypPiastersPerUsd,
-      )
+      const incomingCostInProductCurrency =
+        currency === 'USD' && line.product.currency === 'SYP'
+          ? scaleDivRound(
+              costMillis,
+              line.product.pegRate && line.product.pegRate > 0
+                ? line.product.pegRate
+                : settings.sypPiastersPerUsd,
+              1000,
+            )
+          : moneyToProductAmount(
+              money(costMinor, currency),
+              line.product,
+              settings.sypPiastersPerUsd,
+            )
 
       const nextAvgCostInProductCurrency = calculateWeightedAverageCost({
         saleMode: line.product.saleMode,
@@ -266,6 +282,7 @@ export function NewPurchaseModal({
       return {
         qtyBase,
         costMinor,
+        costMillis,
         lineTotalMinor,
         nextAvgCostInProductCurrency,
       }
@@ -339,6 +356,7 @@ export function NewPurchaseModal({
         saleMode: line.product.saleMode,
         quantityBase: stats.qtyBase,
         unitCostMinor: stats.costMinor,
+        unitCostMillis: stats.costMillis,
       })
     }
 

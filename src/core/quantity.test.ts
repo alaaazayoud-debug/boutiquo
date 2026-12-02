@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { money } from './money.ts'
 import {
   calculateLineTotal,
+  calculateLineTotalMillis,
   calculateWeightPrice,
   formatQuantity,
   formatWeight,
@@ -45,6 +46,11 @@ describe('quantity & weight', () => {
     expect(calculateLineTotal(money(45000), 'piece', 3)).toEqual(money(135000))
     expect(calculateLineTotal(money(12000), 'weight', 1500)).toEqual(money(18000))
     expect(calculateLineTotal(money(45000), 'piece', 0)).toEqual(money(0))
+  })
+
+  it('computes 3-decimal millis line totals accurately for large quantities', () => {
+    expect(calculateLineTotalMillis(125, 'USD', 'piece', 10000)).toEqual(money(125000, 'USD'))
+    expect(calculateLineTotalMillis(1255, 'USD', 'weight', 2000)).toEqual(money(251, 'USD'))
   })
 })
 

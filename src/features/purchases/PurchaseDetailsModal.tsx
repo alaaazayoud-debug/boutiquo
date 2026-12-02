@@ -1,6 +1,19 @@
 import { Truck, X } from 'lucide-react'
-import { formatMoney, formatQuantity, money } from '../../core/index.ts'
+import { CURRENCY_SYMBOLS, formatMoney, formatQuantity, money, type Currency } from '../../core/index.ts'
 import type { PurchaseRecord } from '../../db/index.ts'
+
+function formatUnitCost(
+  unitCostPiasters: number,
+  unitCostMillis: number | undefined,
+  currency: Currency,
+): string {
+  if (unitCostMillis !== undefined && unitCostMillis % 10 !== 0) {
+    const major = Math.floor(unitCostMillis / 1000)
+    const frac = String(unitCostMillis % 1000).padStart(3, '0')
+    return `${major.toLocaleString('en-US')}.${frac} ${CURRENCY_SYMBOLS[currency]}`
+  }
+  return formatMoney(money(unitCostPiasters, currency))
+}
 
 interface PurchaseDetailsModalProps {
   purchase: PurchaseRecord
@@ -75,7 +88,7 @@ export function PurchaseDetailsModal({ purchase, onClose }: PurchaseDetailsModal
                 <div className="font-bold text-slate-900">{line.productName}</div>
                 <div className="text-[11px] text-slate-500">
                   {formatQuantity(line.quantityBase, line.saleMode)} ×{' '}
-                  {formatMoney(money(line.unitCostPiasters, currency))}
+                  {formatUnitCost(line.unitCostPiasters, line.unitCostMillis, currency)}
                 </div>
               </div>
               <div className="font-extrabold text-pink-700">

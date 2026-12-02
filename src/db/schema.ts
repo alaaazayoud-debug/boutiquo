@@ -77,6 +77,12 @@ export interface CustomerRecord {
 export interface CustomerWithBalance extends CustomerRecord {
   /** Positive means customer owes the shop (in SYP piasters). */
   balancePiasters: number
+  /** Net total withdrawn/purchased by this customer (sales - returns, in SYP piasters). */
+  totalPurchasesPiasters: number
+  /** Number of sale invoices linked to this customer. */
+  invoiceCount: number
+  /** Timestamp of the most recent sale invoice for this customer. */
+  lastInvoiceAt?: number
 }
 
 export interface InvoiceRecord {
@@ -141,6 +147,14 @@ export interface SupplierWithBalance extends SupplierRecord {
   balanceSypPiasters: number
   /** Positive means the shop owes this supplier in USD cents. */
   balanceUsdCents: number
+  /** Total purchased from this supplier in USD cents. */
+  totalPurchasesUsdCents: number
+  /** Total purchased from this supplier in SYP piasters. */
+  totalPurchasesSypPiasters: number
+  /** Number of purchase invoices linked to this supplier. */
+  invoiceCount: number
+  /** Timestamp of the most recent purchase invoice from this supplier. */
+  lastPurchaseAt?: number
 }
 
 export interface PurchaseLine {
@@ -152,6 +166,8 @@ export interface PurchaseLine {
   quantityBase: number
   /** Unit purchase cost in minor units of purchase currency (per piece or per kg). */
   unitCostPiasters: number
+  /** Exact unit purchase cost in thousandths (1/1000) of purchase currency major unit when entered with 3 decimals. */
+  unitCostMillis?: number
   /** Line total cost in minor units of purchase currency. */
   lineTotalPiasters: number
   /** Optional updated sale price in product's own currency minor units. */

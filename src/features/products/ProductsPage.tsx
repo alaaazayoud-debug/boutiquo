@@ -150,7 +150,7 @@ export function ProductsPage({ settings }: ProductsPageProps) {
 
   return (
     <div className="space-y-4">
-      <section className="grid grid-cols-3 gap-2">
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
           <div className="text-[11px] font-semibold text-slate-500">
             الأصناف
@@ -181,11 +181,11 @@ export function ProductsPage({ settings }: ProductsPageProps) {
           </div>
         </button>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+        <div className="col-span-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:col-span-1">
           <div className="text-[11px] font-semibold text-slate-500">
             قيمة المخزون
           </div>
-          <div className="mt-0.5 truncate text-sm font-extrabold text-pink-700">
+          <div className="mt-0.5 break-words text-base font-extrabold text-pink-700 sm:text-sm">
             {formatMoney(estimatedInventorySyp)}
           </div>
         </div>

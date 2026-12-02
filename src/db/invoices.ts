@@ -24,7 +24,7 @@ export interface CreateSaleInvoiceInput {
   lines: readonly InvoiceLine[]
   discountPiasters: number
   paymentType: PaymentType
-  /** For credit sales: either select existing customerId or pass newCustomerName to create inline. */
+  /** Optional for cash sales, required for credit sales: select existing customerId or pass newCustomerName. */
   customerId?: string
   newCustomerName?: string
   newCustomerPhone?: string
@@ -61,41 +61,38 @@ export async function createSaleInvoice(input: CreateSaleInvoiceInput): Promise<
     'rw',
     [db.invoices, db.stockMovements, db.customers, db.customerLedger, db.appMeta],
     async () => {
-      let resolvedCustomerId = input.customerId
+      let resolvedCustomerId = input.customerId?.trim() || undefined
       let resolvedCustomerName: string | undefined
+      const trimmedNewName = input.newCustomerName?.trim()
 
-      if (input.paymentType === 'credit') {
-        if (resolvedCustomerId) {
-          const cust = await db.customers.get(resolvedCustomerId)
-          if (!cust || !cust.isActive) {
-            throw new Error('الزبون المختار غير موجود')
-          }
-          resolvedCustomerName = cust.name
-        } else {
-          const newName = input.newCustomerName?.trim()
-          if (!newName) {
-            throw new Error('يجب اختيار زبون أو كتابة اسمه للبيع الآجل')
-          }
-          const norm = normalizeSearchText(newName)
-          const existing = (await db.customers.toArray()).find(
-            (c) => c.isActive && normalizeSearchText(c.name) === norm,
-          )
-          if (existing) {
-            resolvedCustomerId = existing.id
-            resolvedCustomerName = existing.name
-          } else {
-            resolvedCustomerId = createId()
-            resolvedCustomerName = newName
-            await db.customers.add({
-              id: resolvedCustomerId,
-              name: newName,
-              phone: input.newCustomerPhone?.trim() || undefined,
-              isActive: true,
-              createdAt: now,
-              updatedAt: now,
-            })
-          }
+      if (resolvedCustomerId) {
+        const cust = await db.customers.get(resolvedCustomerId)
+        if (!cust || !cust.isActive) {
+          throw new Error('الزبون المختار غير موجود')
         }
+        resolvedCustomerName = cust.name
+      } else if (trimmedNewName) {
+        const norm = normalizeSearchText(trimmedNewName)
+        const existing = (await db.customers.toArray()).find(
+          (c) => c.isActive && normalizeSearchText(c.name) === norm,
+        )
+        if (existing) {
+          resolvedCustomerId = existing.id
+          resolvedCustomerName = existing.name
+        } else {
+          resolvedCustomerId = createId()
+          resolvedCustomerName = trimmedNewName
+          await db.customers.add({
+            id: resolvedCustomerId,
+            name: trimmedNewName,
+            phone: input.newCustomerPhone?.trim() || undefined,
+            isActive: true,
+            createdAt: now,
+            updatedAt: now,
+          })
+        }
+      } else if (input.paymentType === 'credit') {
+        throw new Error('يجب اختيار زبون أو كتابة اسمه للبيع الآجل')
       }
 
       const seq = await nextInvoiceSequence('nextSaleSeq')
